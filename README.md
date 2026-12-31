@@ -1,84 +1,84 @@
 <p align="center"><img src="assets/logo.png" width="160" alt="ForgeNote"></p>
 <h1 align="center">ForgeNote</h1>
-<p align="center">Ultraleichte, native Markdown-Notizen für Windows – mit Wikilinks und Graph-Ansicht. Komplett in Rust, ohne Electron und ohne WebView.</p>
+<p align="center">Ultra-lightweight, native Markdown notes for Windows – with wikilinks and a graph view. Written entirely in Rust, without Electron and without a WebView.</p>
 
-![Graph-Ansicht](assets/graph.png)
+![Graph view](assets/graph.png)
 
-## Funktionen
+## Features
 
-- **Vault**: ein normaler Ordner mit `.md`-Dateien. Bestehende Markdown-Ordner lassen sich direkt öffnen.
-- **Wikilinks**: `[[Notiz]]`, `[[Notiz.md]]`, `[[Notiz|Alias]]`, `[[Notiz#Abschnitt]]` und `[[Ordner/Notiz]]`.
-- **Graph**: Force-Directed-Layout, Farben und Hüllen nach Ordner, Hover hebt verbundene Notizen hervor, Klick öffnet die Notiz.
-- **Editor und Vorschau**: speichert automatisch eine Sekunde nach der letzten Eingabe.
-- **Umbenennen und Verschieben**: Links in allen anderen Notizen werden automatisch angepasst.
-- **Rückverweise**: Die Vorschau zeigt unten, welche Notizen hierher verlinken.
-- **Suche**: filtert sofort nach Name und Volltext.
-- **Sparsam**: rund 25 MB RAM bei 330 Notizen, rund 0 % CPU im Leerlauf.
-- **Lokal**: keine Cloud, kein Konto, keine Telemetrie.
+- **Vault**: a plain folder of `.md` files. Existing Markdown folders can be opened directly.
+- **Wikilinks**: `[[Note]]`, `[[Note.md]]`, `[[Note|Alias]]`, `[[Note#Section]]` and `[[Folder/Note]]`.
+- **Graph**: force-directed layout, colors and outlines by folder, hovering highlights connected notes, clicking opens the note.
+- **Editor and preview**: saves automatically one second after the last keystroke.
+- **Rename and move**: links in all other notes are updated automatically.
+- **Backlinks**: the preview lists the notes that link here at the bottom.
+- **Search**: filters instantly by name and full text.
+- **Frugal**: about 25 MB of RAM with 330 notes, about 0 % CPU when idle.
+- **Local**: no cloud, no account, no telemetry.
 
-| 3000 Notizen | Vorschau |
+| 3000 notes | Preview |
 |---|---|
-| ![Großer Graph](assets/graph-gross.png) | ![Vorschau](assets/vorschau.png) |
+| ![Large graph](assets/graph-large.png) | ![Preview](assets/preview.png) |
 
 ## Installation
 
-`ForgeNote-Setup.exe` von der [Release-Seite](https://github.com/Pillepalle900/ForgeNote/releases/latest) laden und ausführen. Es sind keine Administratorrechte nötig.
-Die `forgenote.exe` läuft auch einzeln, ohne Installation.
+Download `ForgeNote-Setup.exe` from the [release page](https://github.com/Pillepalle900/ForgeNote/releases/latest) and run it. No administrator rights are needed.
+`forgenote.exe` also runs on its own, without installation.
 
-Die Dateien sind nicht signiert. Windows SmartScreen kann deshalb beim ersten Start warnen.
+The files are not signed, so Windows SmartScreen may show a warning on first launch.
 
-## Bedienung
+## Usage
 
-| Eingabe | Wirkung |
+| Input | Effect |
 |---|---|
-| `Strg+K` / `Strg+F` | Suchen, `Enter` öffnet den ersten Treffer |
-| `Strg+N` | Neue Notiz (`Name` oder `Ordner/Name`) |
-| `F2` | Offene Notiz umbenennen. `Ordner/Name` verschiebt sie |
-| Rechtsklick in der Sidebar | Neue Notiz hier, umbenennen, Link kopieren, im Explorer zeigen, löschen |
-| `Strg+E` | Editor / Vorschau |
-| `Strg+G` | Graph |
-| `Strg+S` | Sofort speichern |
-| Mausrad, Ziehen | Im Graphen zoomen und verschieben |
-| Doppelklick auf leere Fläche | Ganzen Graphen einpassen |
+| `Ctrl+K` / `Ctrl+F` | Search, `Enter` opens the first match |
+| `Ctrl+N` | New note (`Name` or `Folder/Name`) |
+| `F2` | Rename the open note. `Folder/Name` moves it |
+| Right-click in the sidebar | New note here, rename, copy link, show in Explorer, delete |
+| `Ctrl+E` | Editor / preview |
+| `Ctrl+G` | Graph |
+| `Ctrl+S` | Save immediately |
+| Mouse wheel, drag | Zoom and pan the graph |
+| Double-click on empty space | Fit the whole graph |
 
-Ein Klick auf einen Link zu einer fehlenden Notiz legt sie an.
+Clicking a link to a missing note creates it.
 
-Gelöschtes wandert in den Ordner `.trash` im Vault und lässt sich von dort zurückholen.
+Deleted notes move to the `.trash` folder inside the vault and can be restored from there.
 
-Ändert ein anderes Programm dieselbe Datei, während du schreibst, überschreibt ForgeNote sie nicht. Dein Text landet in `Name (Konflikt 1).md`.
+If another program changes the same file while you are typing, ForgeNote does not overwrite it. Your text goes to `Name (Conflict 1).md`.
 
-## Selbst bauen
+## Building
 
-Voraussetzung ist eine aktuelle stabile [Rust](https://rustup.rs)-Version.
+You need a current stable version of [Rust](https://rustup.rs).
 
 ```powershell
-cargo run --release     # bauen und starten
-.\build.ps1             # EXE und, mit Inno Setup 6, den Installer
-.\build.ps1 test        # Tests
+cargo run --release     # build and run
+.\build.ps1             # EXE and, with Inno Setup 6, the installer
+.\build.ps1 test        # tests
 ```
 
-Mit der GNU-Toolchain (`x86_64-pc-windows-gnu`) werden `dlltool` und `windres` gebraucht (`winget install BrechtSanders.WinLibs.POSIX.MSVCRT`). `build.ps1` findet sie dann selbst. Veröffentliche nur Builds aus `build.ps1`: Das Skript hält lokale Pfade und damit den Benutzernamen aus der EXE heraus.
+The GNU toolchain (`x86_64-pc-windows-gnu`) needs `dlltool` and `windres` (`winget install BrechtSanders.WinLibs.POSIX.MSVCRT`). `build.ps1` then finds them by itself. Only publish builds made with `build.ps1`: the script keeps local paths, and with them your user name, out of the EXE.
 
-## Aufbau
+## Structure
 
-| Datei | Inhalt |
+| File | Contents |
 |---|---|
-| `src/main.rs` | Start |
-| `src/window.rs` | Fenster und Ereignisschleife (winit + egui) |
-| `src/raster.rs` | Zeichnet die Oberfläche auf der CPU |
-| `src/vault.rs` | Dateien lesen, speichern, umbenennen, Wikilinks parsen |
-| `src/graph.rs` | Graph, Physik, Zeichnung |
-| `src/preview.rs` | Markdown-Vorschau |
-| `src/ui.rs` | Sidebar, Editor, Tabs, Tastenkürzel |
+| `src/main.rs` | Entry point |
+| `src/window.rs` | Window and event loop (winit + egui) |
+| `src/raster.rs` | Draws the interface on the CPU |
+| `src/vault.rs` | Read, save and rename files, parse wikilinks |
+| `src/graph.rs` | Graph, physics, drawing |
+| `src/preview.rs` | Markdown preview |
+| `src/ui.rs` | Sidebar, editor, tabs, shortcuts |
 
-## Wie es funktioniert
+## How it works
 
-- **Wenig RAM**: Ein OpenGL-Fenster lädt den Grafiktreiber, der je nach Hersteller allein rund 60 MB belegt. ForgeNote zeichnet die egui-Oberfläche deshalb selbst auf der CPU, und nur dann, wenn sich etwas ändert.
-- **Wikilinks**: Ein regulärer Ausdruck findet `[[…]]` und liest das Ziel bis `|`, `#` oder `]]`. Code-Abschnitte erkennt dasselbe Muster zuerst und überspringt sie.
-- **Graph**: Notizen sind Knoten. Jeder Link, dessen Ziel existiert, ist eine Kante. Groß- und Kleinschreibung ist egal.
-- **Kräfte**: Alle Knoten stoßen sich ab, Kanten ziehen wie Federn, Notizen eines Ordners halten zusammen, und eine schwache Kraft zieht alles zur Mitte. Ein Quadtree (Barnes-Hut) fasst weit entfernte Knoten zusammen, das macht große Vaults schnell.
-- **Ruhe**: Die Dämpfung bremst jede Bewegung, und eine sinkende „Temperatur“ schwächt alle Kräfte. Steht der Graph, wird nichts mehr berechnet.
+- **Low RAM**: an OpenGL window loads the graphics driver, which can take around 60 MB on its own depending on the vendor. ForgeNote therefore draws the egui interface itself on the CPU, and only when something changes.
+- **Wikilinks**: a regular expression finds `[[…]]` and reads the target up to `|`, `#` or `]]`. The same pattern matches code sections first and skips them.
+- **Graph**: notes are nodes. Every link whose target exists is an edge. Letter case does not matter.
+- **Forces**: all nodes repel each other, edges pull like springs, notes in the same folder stick together, and a weak force pulls everything to the center. A quadtree (Barnes-Hut) groups distant nodes, which keeps large vaults fast.
+- **Rest**: damping slows every movement, and a falling "temperature" weakens all forces. Once the graph has settled, nothing is computed anymore.
 
-## Lizenz
+## License
 
 [MIT](LICENSE)

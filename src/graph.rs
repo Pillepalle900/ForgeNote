@@ -1,4 +1,4 @@
-//! Graph (Knoten = Notizen, Kanten = Links), Physik und die Zeichnung mit `egui::Painter`.
+//! Graph (nodes = notes, edges = links), physics, and drawing with `egui::Painter`.
 use std::collections::HashMap;
 
 use egui::{Align2, Color32, CursorIcon, FontId, Pos2, Rect, Sense, Stroke, Ui, Vec2, epaint::PathShape, vec2};
@@ -15,7 +15,7 @@ const PALETTE: [Color32; 8] = [
     Color32::from_rgb(0xe3, 0xc5, 0x4a),
     Color32::from_rgb(0x4c, 0xc3, 0xc7),
 ];
-/// Notizen direkt im Vault, ohne Ordner.
+/// Notes directly in the vault, outside any folder.
 const LOOSE: Color32 = Color32::from_rgb(0xb4, 0xbc, 0xc8);
 
 const REPULSION: f32 = 260.0;
@@ -24,20 +24,20 @@ const CENTERING: f32 = 0.035;
 const COHESION: f32 = 0.12;
 const DAMPING: f32 = 0.6;
 const COOLING: f32 = 0.985;
-/// Barnes-Hut: Zellen, die kleiner als THETA * Entfernung sind, wirken wie ein einziger Punkt.
+/// Barnes-Hut: cells smaller than THETA * distance act like a single point.
 const THETA: f32 = 0.9;
 
 struct Node {
     pos: Vec2,
     vel: Vec2,
     radius: f32,
-    /// Index des obersten Ordners in `Graph::groups`.
+    /// Index of the top-level folder in `Graph::groups`.
     group: Option<usize>,
 }
 
 struct Group {
     members: Vec<usize>,
-    /// Meistverlinkte Notiz: ihr Label ist immer sichtbar.
+    /// Most linked note: its label is always visible.
     hub: usize,
 }
 
@@ -48,12 +48,12 @@ pub struct Graph {
     neighbors: Vec<Vec<usize>>,
     groups: Vec<Group>,
     pub index: Index,
-    /// "Temperatur": skaliert alle Kräfte und kühlt ab, bis der Graph ruht.
+    /// "Temperature": scales all forces and cools down until the graph rests.
     heat: f32,
 }
 
 impl Graph {
-    /// Baut den Graphen neu und behält die Positionen bekannter Notizen.
+    /// Rebuilds the graph and keeps the positions of known notes.
     pub fn build(notes: &[Note], old_notes: &[Note], old: &Graph) -> Self {
         let known: HashMap<&str, Vec2> = old_notes.iter().zip(&old.nodes).map(|(n, node)| (n.rel.as_str(), node.pos)).collect();
         let index = Index::new(notes);
@@ -93,7 +93,7 @@ impl Graph {
                         groups[g].hub = i;
                     }
                 }
-                // Startpositionen auf einer Sonnenblumen-Spirale: gleichmäßig und ohne Zufall.
+                // Start positions on a sunflower spiral: even, and without randomness.
                 let spiral = Vec2::angled(i as f32 * 2.399_963) * 16.0 * (i as f32 + 0.5).sqrt();
                 Node {
                     pos: known.get(note.rel.as_str()).copied().unwrap_or(spiral),
@@ -111,7 +111,7 @@ impl Graph {
         self.edges.len()
     }
 
-    /// Notizen, die auf `i` verlinken.
+    /// Notes that link to `i`.
     pub fn backlinks<'a>(&'a self, notes: &'a [Note], i: usize) -> impl Iterator<Item = &'a Note> {
         let links_here = move |n: &&Note| n.links.iter().any(|link| self.index.resolve(notes, n.folder(), link) == Some(i));
         self.neighbors[i].iter().map(|&n| &notes[n]).filter(links_here)
@@ -121,24 +121,24 @@ impl Graph {
         self.heat > 0.004 && self.nodes.len() > 1
     }
 
-    /// Ein Simulationsschritt: Kräfte -> Geschwindigkeit -> Position.
+    /// One simulation step: forces -> velocity -> position.
     fn step(&mut self) {
         let heat = self.heat;
         self.heat *= COOLING;
 
-        // 1. Abstoßung aller Knoten, über den Quadtree in O(n log n).
+        // 1. Repulsion between all nodes, via the quadtree in O(n log n).
         let positions: Vec<Vec2> = self.nodes.iter().map(|n| n.pos).collect();
         let tree = Tree::new(&positions);
         for (i, node) in self.nodes.iter_mut().enumerate() {
             node.vel += tree.repulsion(i, &positions) * REPULSION * heat;
         }
 
-        // 2. Federn entlang der Kanten. Viel verlinkte Knoten sind träger, sonst zittern Hubs.
+        // 2. Springs along the edges. Heavily linked nodes are more inert, otherwise hubs jitter.
         for &(a, b) in &self.edges {
             let delta = positions[b] - positions[a];
             let dist = delta.length().max(0.1);
             let (da, db) = (self.neighbors[a].len() as f32, self.neighbors[b].len() as f32);
-            // Links zwischen Ordnern ziehen schwächer, damit die Gruppen getrennt bleiben.
+            // Links between folders pull less, so the groups stay apart.
             let same = self.nodes[a].group == self.nodes[b].group;
             let strength = if same { 1.0 } else { 0.15 } / da.min(db);
             let pull = delta / dist * (dist - SPRING_LENGTH) * strength * heat;
@@ -146,7 +146,7 @@ impl Graph {
             self.nodes[b].vel -= pull * (da / (da + db));
         }
 
-        // 3. Zusammenhalt pro Ordner, und Ordner schieben sich gegenseitig auseinander.
+        // 3. Each folder holds together, and folders push each other apart.
         let blobs: Vec<(Vec2, f32)> = self
             .groups
             .iter()
@@ -169,7 +169,7 @@ impl Graph {
             }
         }
 
-        // 4. Leichte Zentrierung, Dämpfung, Bewegung.
+        // 4. Gentle centering, damping, movement.
         for node in &mut self.nodes {
             node.vel = (node.vel - node.pos * CENTERING * heat) * DAMPING;
             let speed = node.vel.length();
@@ -185,7 +185,7 @@ impl Graph {
     }
 }
 
-/// Quadtree in Tiefensuche-Reihenfolge; `skip` zeigt hinter den eigenen Teilbaum.
+/// Quadtree in depth-first order; `skip` points past a cell's own subtree.
 struct Tree {
     cells: Vec<Cell>,
     order: Vec<usize>,
@@ -231,7 +231,7 @@ impl Tree {
         self.cells[cell].skip = self.cells.len();
     }
 
-    /// Summe von `Richtung / Abstand` über alle anderen Knoten.
+    /// Sum of `direction / distance` over all other nodes.
     fn repulsion(&self, i: usize, pos: &[Vec2]) -> Vec2 {
         let mut force = Vec2::ZERO;
         let mut c = 0;
@@ -245,7 +245,7 @@ impl Tree {
                     if delta != Vec2::ZERO {
                         force += delta / delta.length_sq().max(16.0);
                     } else if i != j {
-                        // Exakt übereinander: jeder Knoten bekommt eine eigene Richtung.
+                        // Exactly on top of each other: every node gets its own direction.
                         force += Vec2::angled(i as f32) * 0.25;
                     }
                 }
@@ -259,7 +259,7 @@ impl Tree {
     }
 }
 
-/// Kamera der Graph-Ansicht. `follow` = ganzen Graphen einpassen, bis der Nutzer zoomt oder schiebt.
+/// Camera of the graph view. `follow` = fit the whole graph until the user zooms or pans.
 pub struct Camera {
     center: Vec2,
     zoom: f32,
@@ -272,7 +272,7 @@ impl Default for Camera {
     }
 }
 
-/// Zeichnet den Graphen und liefert den angeklickten Knoten (= Index der Notiz).
+/// Draws the graph and returns the clicked node (= index of the note).
 pub fn show(ui: &mut Ui, graph: &mut Graph, camera: &mut Camera, notes: &[Note], current: Option<usize>) -> Option<usize> {
     let response = ui.allocate_response(ui.available_size(), Sense::click_and_drag());
     let rect = response.rect;
@@ -290,7 +290,7 @@ pub fn show(ui: &mut Ui, graph: &mut Graph, camera: &mut Camera, notes: &[Note],
     if let Some(mouse) = response.hover_pos() {
         let factor = ui.input(|i| (i.smooth_scroll_delta().y * 0.004).exp() * i.zoom_delta());
         if factor != 1.0 {
-            // Der Punkt unter der Maus bleibt beim Zoomen stehen.
+            // The point under the mouse stays put while zooming.
             let offset = mouse - rect.center();
             let zoom = (camera.zoom * factor).clamp(0.02, 8.0);
             camera.center += offset / camera.zoom - offset / zoom;
@@ -360,7 +360,7 @@ pub fn show(ui: &mut Ui, graph: &mut Graph, camera: &mut Camera, notes: &[Note],
             labels.push(i);
         }
     }
-    // Der Knoten unter der Maus zuletzt, damit sein Label oben liegt.
+    // The node under the mouse goes last, so its label is on top.
     labels.sort_by_key(|&i| hovered == Some(i));
     for i in labels {
         let name = notes.get(i).map_or("", Note::name);
@@ -376,7 +376,7 @@ pub fn show(ui: &mut Ui, graph: &mut Graph, camera: &mut Camera, notes: &[Note],
     hovered.filter(|_| response.clicked())
 }
 
-/// Weiche Hülle um eine Punktgruppe: konvexe Hülle, Rand aufblasen, Ecken abrunden (Chaikin).
+/// Soft outline around a group of points: convex hull, inflate, round the corners (Chaikin).
 fn blob(points: Vec<Pos2>, margin: f32) -> Vec<Pos2> {
     let padded = convex_hull(points)
         .into_iter()
@@ -394,7 +394,7 @@ fn blob(points: Vec<Pos2>, margin: f32) -> Vec<Pos2> {
     outline
 }
 
-/// Monotone Chain nach Andrew.
+/// Andrew's monotone chain.
 fn convex_hull(mut points: Vec<Pos2>) -> Vec<Pos2> {
     points.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
     points.dedup();
@@ -436,7 +436,7 @@ mod tests {
 
     #[test]
     fn edges_are_undirected_and_unique() {
-        let notes = [note("a.md".into(), "[[b]] [[a]] [[fehlt]]"), note("x/b.md".into(), "[[A]]")];
+        let notes = [note("a.md".into(), "[[b]] [[a]] [[missing]]"), note("x/b.md".into(), "[[A]]")];
         let graph = Graph::build(&notes, &[], &Graph::default());
         assert_eq!(graph.edges, [(0, 1)]);
     }
@@ -461,7 +461,7 @@ mod tests {
             graph.step();
             steps += 1;
         }
-        println!("{steps} Schritte, {:?} pro Schritt", start.elapsed() / steps);
+        println!("{steps} steps, {:?} per step", start.elapsed() / steps);
         assert!(steps < 500);
         assert!(graph.nodes.iter().all(|n| n.pos.is_finite() && n.pos.length() < 20_000.0));
     }

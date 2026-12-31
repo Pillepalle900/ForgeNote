@@ -1,9 +1,9 @@
 [package]
 name = "forgenote"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
-description = "Ultraleichte native Markdown-Notiz-App mit Wikilinks und Graph-Ansicht"
+description = "Ultra-lightweight native Markdown notes app with wikilinks and a graph view"
 
 [dependencies]
 egui = { version = "0.38", default-features = false, features = ["default_fonts"] }
@@ -13,7 +13,7 @@ memmap2 = "0.9"
 pulldown-cmark = { version = "0.13", default-features = false }
 regex = { version = "1", default-features = false, features = ["std", "perf-cache", "perf-inline", "perf-literal", "unicode-case"] }
 rfd = "0.18"
-# Pixel ohne Grafiktreiber ins Fenster: der OpenGL-Treiber allein belegt sonst rund 60 MB
+# Pixels to the window without a graphics driver: the OpenGL driver alone can take around 60 MB
 softbuffer = { version = "0.4", default-features = false }
 walkdir = "3"
 

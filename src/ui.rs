@@ -1,4 +1,4 @@
-//! Fenster: Sidebar mit Dateibaum und Suche, Editor, Vorschau und Graph-Tab.
+//! Window contents: sidebar with file tree and search, editor, preview and graph tab.
 use std::{
     collections::HashSet,
     fs::File,
@@ -36,10 +36,10 @@ enum View {
     Graph,
 }
 
-/// Was das Namensfeld in der Sidebar gerade tut.
+/// What the name field in the sidebar is currently for.
 enum Naming {
     New,
-    /// Notiz oder Ordner mit diesem Pfad.
+    /// Note or folder with this path.
     Rename(String),
 }
 
@@ -57,16 +57,16 @@ pub struct App {
     view: View,
 
     query: String,
-    /// Treffer der Suche; nur neu berechnet, wenn sich Suchtext oder Notizen ändern.
+    /// Search results; only recomputed when the query or the notes change.
     hits: Vec<usize>,
     open_folders: HashSet<String>,
-    /// Eingabefeld für Namen mit dem Text darin, falls sichtbar.
+    /// Input field for names with its current text, if visible.
     naming: Option<(Naming, String)>,
     focus_search: bool,
     focus_editor: bool,
 
     scan: Option<mpsc::Receiver<io::Result<Scan>>>,
-    /// Während eines Scans wurde gespeichert oder der Vault gewechselt: Ergebnis verwerfen, neu scannen.
+    /// Something was saved or the vault changed during a scan: discard the result and scan again.
     scan_stale: bool,
     was_focused: bool,
     last_edit: Instant,
@@ -110,8 +110,8 @@ impl App {
         if !self.save() {
             return;
         }
-        let Some(root) = rfd::FileDialog::new().set_title("Vault-Ordner auswählen").pick_folder() else { return };
-        self.error = vault::remember_vault(&root).err().map(|e| format!("Vault wird nicht gemerkt: {e}"));
+        let Some(root) = rfd::FileDialog::new().set_title("Choose vault folder").pick_folder() else { return };
+        self.error = vault::remember_vault(&root).err().map(|e| format!("The vault will not be remembered: {e}"));
         self.root = Some(root);
         self.open = None;
         self.naming = None;
@@ -122,7 +122,7 @@ impl App {
         self.start_scan(ctx);
     }
 
-    /// Liest den Vault im Hintergrund, damit das Fenster sofort da ist.
+    /// Reads the vault in the background, so the window appears immediately.
     fn start_scan(&mut self, ctx: &egui::Context) {
         let Some(root) = self.root.clone() else { return };
         if self.scan.is_some() {
@@ -149,14 +149,14 @@ impl App {
         let Scan { notes, errors } = match result {
             Ok(scan) => scan,
             Err(e) => {
-                self.error = Some(format!("Vault nicht lesbar: {e}"));
+                self.error = Some(format!("Cannot read the vault: {e}"));
                 return;
             }
         };
         if let Some(first) = errors.first() {
-            self.error = Some(format!("{} Datei(en) nicht lesbar, z. B. {first}", errors.len()));
+            self.error = Some(format!("{} file(s) could not be read, e.g. {first}", errors.len()));
         }
-        // Von außen geänderte Datei nachladen, aber nie über ungespeicherten Text.
+        // Reload a file changed by another program, but never over unsaved text.
         if let (Some(open), Some(root)) = (&self.open, &self.root)
             && !open.dirty()
         {
@@ -182,7 +182,7 @@ impl App {
         self.search();
     }
 
-    /// Volltext- und Namenssuche: Treffer im Namen stehen oben.
+    /// Full-text and name search: name matches come first.
     fn search(&mut self) {
         self.hits.clear();
         let query = self.query.trim();
@@ -195,7 +195,7 @@ impl App {
         self.hits.extend(rest.into_iter().filter(|&i| regex.is_match(&self.notes[i].text)));
     }
 
-    /// Speichert die offene Notiz. `false` = fehlgeschlagen, der Text bleibt im Editor.
+    /// Saves the open note. `false` = failed, the text stays in the editor.
     fn save(&mut self) -> bool {
         let (Some(open), Some(root)) = (&mut self.open, &self.root) else { return true };
         if !open.dirty() {
@@ -203,7 +203,7 @@ impl App {
         }
         match open.save(root) {
             Ok(conflict) => {
-                self.error = conflict.then(|| format!("Datei wurde außerhalb geändert, dein Text liegt in „{}“", open.rel));
+                self.error = conflict.then(|| format!("The file was changed by another program, your text is in “{}”", open.rel));
                 self.discard_on_close = false;
                 self.scan_stale = true;
                 let mut notes = self.notes.clone();
@@ -215,7 +215,7 @@ impl App {
                 true
             }
             Err(e) => {
-                self.error = Some(format!("Speichern fehlgeschlagen: {e}"));
+                self.error = Some(format!("Saving failed: {e}"));
                 false
             }
         }
@@ -253,24 +253,24 @@ impl App {
                 true
             }
             Err(e) => {
-                self.error = Some(format!("Notiz „{name}“ nicht angelegt: {e}"));
+                self.error = Some(format!("Could not create note “{name}”: {e}"));
                 false
             }
         }
     }
 
     fn rename(&mut self, from: &str, name: &str, ctx: &egui::Context) -> bool {
-        // Erst speichern: das Anpassen der Links liest und schreibt die Dateien auf der Platte.
+        // Save first: updating the links reads and writes the files on disk.
         let (true, Some(root)) = (self.save(), &self.root) else { return false };
         let moved = match vault::rename(root, &self.notes, from, name) {
             Ok(moved) => moved,
             Err(e) => {
-                self.error = Some(format!("Umbenennen fehlgeschlagen: {e}"));
+                self.error = Some(format!("Renaming failed: {e}"));
                 return false;
             }
         };
-        self.error = moved.errors.first().map(|first| format!("{} Datei(en) ohne neue Links, z. B. {first}", moved.errors.len()));
-        self.info = Some(format!("Umbenannt, Links in {} Notiz(en) angepasst", moved.relinked));
+        self.error = moved.errors.first().map(|first| format!("Links not updated in {} file(s), e.g. {first}", moved.errors.len()));
+        self.info = Some(format!("Renamed, links updated in {} note(s)", moved.relinked));
         if let Some(open) = &self.open {
             let rel = match open.rel.strip_prefix(from) {
                 Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{}{rest}", moved.to),
@@ -292,45 +292,45 @@ impl App {
         let (true, Some(root)) = (self.save(), &self.root) else { return };
         match vault::trash(root, rel) {
             Ok(()) => {
-                self.info = Some(format!("„{}“ liegt jetzt in .trash im Vault", vault::stem(rel)));
+                self.info = Some(format!("“{}” is now in .trash inside the vault", vault::stem(rel)));
                 if self.open.as_ref().is_some_and(|o| o.rel.strip_prefix(rel).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))) {
                     self.open = None;
                 }
                 self.start_scan(ctx);
             }
-            Err(e) => self.error = Some(format!("Löschen fehlgeschlagen: {e}")),
+            Err(e) => self.error = Some(format!("Deleting failed: {e}")),
         }
     }
 
-    /// Rechtsklick-Menü einer Notiz oder eines Ordners.
+    /// Context menu of a note or folder.
     fn row_menu(&mut self, ui: &mut Ui, rel: &str, is_note: bool) {
         let name = if is_note { &rel[..rel.len() - 3] } else { rel };
         let folder = if is_note { rel.rsplit_once('/').map_or("", |(folder, _)| folder) } else { rel };
-        if ui.button("Neue Notiz hier").clicked() {
+        if ui.button("New note here").clicked() {
             self.naming = Some((Naming::New, if folder.is_empty() { String::new() } else { format!("{folder}/") }));
         }
-        if ui.button("Umbenennen / verschieben").clicked() {
+        if ui.button("Rename / move").clicked() {
             self.naming = Some((Naming::Rename(rel.to_owned()), name.to_owned()));
         }
-        if is_note && ui.button("Link kopieren").clicked() {
+        if is_note && ui.button("Copy link").clicked() {
             ui.ctx().copy_text(format!("[[{}]]", vault::stem(rel)));
         }
-        if ui.button("Im Explorer zeigen").clicked()
+        if ui.button("Show in Explorer").clicked()
             && let Some(root) = &self.root
         {
             let path = root.join(rel.replace('/', "\\"));
-            // Explorer versteht den Pfad nur, wenn die Anführungszeichen genau so stehen.
+            // Explorer only understands the path if the quotes are placed exactly like this.
             if let Err(e) = std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", path.display())).spawn() {
-                self.error = Some(format!("Explorer startet nicht: {e}"));
+                self.error = Some(format!("Could not start Explorer: {e}"));
             }
         }
         ui.separator();
-        if ui.button(RichText::new("Löschen").color(ERROR)).on_hover_text("Verschiebt nach .trash im Vault").clicked() {
+        if ui.button(RichText::new("Delete").color(ERROR)).on_hover_text("Moves to .trash inside the vault").clicked() {
             self.trash(rel, ui.ctx());
         }
     }
 
-    /// Klick auf einen Link in der Vorschau; fehlende Notizen werden angelegt.
+    /// Click on a link in the preview; missing notes are created.
     fn follow_link(&mut self, target: &str, ctx: &egui::Context) {
         if target.is_empty() {
             return;
@@ -371,20 +371,20 @@ impl App {
         let vault_name = self.root.as_ref().and_then(|r| r.file_name()).map(|n| n.to_string_lossy().into_owned());
         ui.horizontal(|ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add_enabled(self.root.is_some(), Button::new("+")).on_hover_text("Neue Notiz (Strg+N)").clicked() {
+                if ui.add_enabled(self.root.is_some(), Button::new("+")).on_hover_text("New note (Ctrl+N)").clicked() {
                     self.naming = Some((Naming::New, String::new()));
                 }
-                let label = RichText::new(vault_name.as_deref().unwrap_or("Vault öffnen …")).strong();
-                if ui.add_sized([ui.available_width(), 26.0], Button::new(label).truncate()).on_hover_text("Vault-Ordner auswählen").clicked() {
+                let label = RichText::new(vault_name.as_deref().unwrap_or("Open vault …")).strong();
+                if ui.add_sized([ui.available_width(), 26.0], Button::new(label).truncate()).on_hover_text("Choose vault folder").clicked() {
                     self.pick_vault(ui.ctx());
                 }
             });
         });
 
         if let Some((naming, mut name)) = self.naming.take() {
-            let edit = ui.add(TextEdit::singleline(&mut name).hint_text("Name oder Ordner/Name").desired_width(f32::INFINITY));
+            let edit = ui.add(TextEdit::singleline(&mut name).hint_text("Name or Folder/Name").desired_width(f32::INFINITY));
             let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            // Enter bestätigt, Escape oder ein Klick daneben bricht ab; bei Fehlern bleibt das Feld offen.
+            // Enter confirms, Escape or a click elsewhere cancels; on errors the field stays open.
             let done = match &naming {
                 _ if !enter => edit.lost_focus(),
                 Naming::New => self.create_note(&name, ui.ctx()),
@@ -396,7 +396,7 @@ impl App {
             }
         }
 
-        let search = ui.add(TextEdit::singleline(&mut self.query).hint_text("Suchen (Strg+K)").desired_width(f32::INFINITY));
+        let search = ui.add(TextEdit::singleline(&mut self.query).hint_text("Search (Ctrl+K)").desired_width(f32::INFINITY));
         if std::mem::take(&mut self.focus_search) {
             search.request_focus();
         }
@@ -418,17 +418,17 @@ impl App {
         let searching = !self.query.trim().is_empty();
         let rows = if searching { self.hits.iter().map(|&index| Row::Note { index, depth: 0 }).collect() } else { tree_rows(&self.notes, &self.open_folders) };
         if rows.is_empty() && self.root.is_some() {
-            let hint = if self.scan.is_some() { "Lade …" } else if searching { "Keine Treffer" } else { "Noch keine Notizen" };
+            let hint = if self.scan.is_some() { "Loading …" } else if searching { "No matches" } else { "No notes yet" };
             ui.weak(hint);
         }
         let mut clicked = None;
         ui.spacing_mut().item_spacing.y = 1.0;
         ui.spacing_mut().button_padding.y = 1.0;
-        // Nur sichtbare Zeilen werden aufgebaut: auch tausende Notizen kosten nichts.
+        // Only visible rows are built: even thousands of notes cost nothing.
         ScrollArea::vertical().auto_shrink(false).show_rows(ui, 24.0, rows.len(), |ui, range| {
             for row in &rows[range] {
                 let (depth, text, selected, hover) = match row {
-                    // Vorn bleibt Platz für den Pfeil.
+                    // Leave room for the arrow in front.
                     Row::Folder { path, depth } => (*depth, format!("    {}", path.rsplit('/').next().unwrap_or(path)), false, None),
                     Row::Note { index, depth } => {
                         let note = &self.notes[*index];
@@ -472,12 +472,12 @@ impl App {
 
     fn top_bar(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            for (view, label, hint) in [(View::Editor, "Editor", "Strg+E"), (View::Preview, "Vorschau", "Strg+E"), (View::Graph, "Graph", "Strg+G")] {
+            for (view, label, hint) in [(View::Editor, "Editor", "Ctrl+E"), (View::Preview, "Preview", "Ctrl+E"), (View::Graph, "Graph", "Ctrl+G")] {
                 ui.selectable_value(&mut self.view, view, label).on_hover_text(hint);
             }
             if self.view != View::Graph && let Some(open) = &self.open {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let (dot, hint) = if open.dirty() { (ACCENT, "Wird gleich gespeichert") } else { (Color32::from_gray(70), "Gespeichert") };
+                    let (dot, hint) = if open.dirty() { (ACCENT, "Saving in a moment") } else { (Color32::from_gray(70), "Saved") };
                     ui.colored_label(dot, "●").on_hover_text(hint);
                     ui.add(egui::Label::new(RichText::new(vault::stem(&open.rel)).weak()).truncate());
                 });
@@ -488,18 +488,18 @@ impl App {
     fn status_bar(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             if let Some(error) = &self.error {
-                let close = ui.small_button("×").on_hover_text("Meldung schließen").clicked();
+                let close = ui.small_button("×").on_hover_text("Dismiss message").clicked();
                 ui.add(egui::Label::new(RichText::new(error).small().color(ERROR)).truncate()).on_hover_text(error);
                 if close {
                     self.error = None;
                 }
                 return;
             }
-            let counts = || format!("{} Notizen   {} Links", self.notes.len(), self.graph.edge_count());
+            let counts = || format!("{} notes   {} links", self.notes.len(), self.graph.edge_count());
             ui.label(RichText::new(self.info.clone().unwrap_or_else(counts)).small().weak());
             if let Some(open) = &self.open {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new(format!("{} Wörter", open.buf.split_whitespace().count())).small().weak());
+                    ui.label(RichText::new(format!("{} words", open.buf.split_whitespace().count())).small().weak());
                 });
             }
         });
@@ -515,7 +515,7 @@ impl App {
         }
         let Some(open) = &mut self.open else {
             ui.centered_and_justified(|ui| {
-                ui.weak(if self.root.is_some() { "Notiz links auswählen oder mit Strg+N anlegen" } else { "Öffne links oben einen Ordner mit Markdown-Notizen" });
+                ui.weak(if self.root.is_some() { "Select a note on the left or create one with Ctrl+N" } else { "Open a folder with Markdown notes at the top left" });
             });
             return;
         };
@@ -534,7 +534,7 @@ impl App {
                         let backlinks: Vec<&Note> = index.map(|i| self.graph.backlinks(&self.notes, i).collect()).unwrap_or_default();
                         if !backlinks.is_empty() {
                             ui.separator();
-                            ui.label(RichText::new("Verlinkt von").small().weak());
+                            ui.label(RichText::new("Linked from").small().weak());
                             ui.horizontal_wrapped(|ui| {
                                 for note in backlinks {
                                     if ui.link(note.name()).on_hover_text(&note.rel).clicked() {
@@ -545,7 +545,7 @@ impl App {
                         }
                         return;
                     }
-                    // Eigene ID pro Notiz: sonst holt Strg+Z den Text der vorigen Notiz zurück.
+                    // One ID per note: otherwise Ctrl+Z would bring back the text of the previous note.
                     let edit = TextEdit::multiline(&mut open.buf).id_salt(&open.rel).frame(Frame::NONE).lock_focus(true).desired_width(width).min_size(vec2(width, height));
                     let response = ui.add(edit);
                     if std::mem::take(&mut self.focus_editor) {
@@ -568,7 +568,7 @@ impl App {
     pub fn logic(&mut self, ctx: &egui::Context) {
         self.finish_scan(ctx);
 
-        // Zurück im Fenster: Änderungen anderer Programme übernehmen.
+        // Back in the window: pick up changes made by other programs.
         let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
         if focused && !self.was_focused {
             self.start_scan(ctx);
@@ -589,7 +589,7 @@ impl App {
             self.discard_on_close = true;
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             let reason = self.error.take().unwrap_or_default();
-            self.error = Some(format!("{reason} – nochmal schließen verwirft den Text"));
+            self.error = Some(format!("{reason} – closing again discards the text"));
         }
     }
 
@@ -603,7 +603,7 @@ impl App {
     }
 }
 
-/// Sichtbare Zeilen des Dateibaums. `notes` ist sortiert, Ordner liegen also am Stück.
+/// Visible rows of the file tree. `notes` is sorted, so folders are contiguous.
 fn tree_rows(notes: &[Note], open: &HashSet<String>) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut previous = "";
@@ -629,14 +629,14 @@ fn tree_rows(notes: &[Note], open: &HashSet<String>) -> Vec<Row> {
 }
 
 fn setup_style(ctx: &egui::Context) {
-    // Segoe UI und Consolas von Windows; fehlen sie, bleiben die eingebauten Schriften.
+    // Segoe UI and Consolas from Windows; if they are missing, the built-in fonts remain.
     let mut fonts = FontDefinitions::default();
     let fallback = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
     fonts.families.insert(FontFamily::Name(BOLD.into()), fallback);
     let dir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| r"C:\Windows".into())).join("Fonts");
     for (file, family) in [("segoeui.ttf", FontFamily::Proportional), ("segoeuib.ttf", FontFamily::Name(BOLD.into())), ("consola.ttf", FontFamily::Monospace)] {
-        // Eingeblendet statt kopiert: so teilt sich ForgeNote die Schrift mit allen anderen Programmen.
-        // SAFETY: Windows hält seine Systemschriften offen, niemand ändert sie im laufenden Betrieb.
+        // Mapped instead of copied: ForgeNote shares the font with all other programs.
+        // SAFETY: Windows keeps its system fonts open, nobody changes them while running.
         if let Ok(data) = File::open(dir.join(file)).and_then(|f| unsafe { memmap2::Mmap::map(&f) }) {
             let data: &'static memmap2::Mmap = Box::leak(Box::new(data));
             fonts.font_data.insert(file.to_owned(), Arc::new(FontData::from_static(data)));

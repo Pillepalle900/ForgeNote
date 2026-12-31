@@ -1,4 +1,4 @@
-//! ForgeNote: schlanke native Markdown-Notizen mit Wikilinks und Graph-Ansicht.
+//! ForgeNote: lightweight native Markdown notes with wikilinks and a graph view.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod graph;
@@ -10,8 +10,8 @@ mod window;
 
 fn main() {
     if let Err(e) = window::run() {
-        // Ohne Konsole sähe man sonst nur, dass nichts passiert.
-        rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("ForgeNote").set_description(format!("ForgeNote wurde beendet: {e}")).show();
+        // Without a console, the user would only see that nothing happens.
+        rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("ForgeNote").set_description(format!("ForgeNote had to close: {e}")).show();
         std::process::exit(1);
     }
 }

@@ -1,4 +1,4 @@
-//! Markdown-Vorschau: übersetzt die Ereignisse von `pulldown-cmark` direkt in egui-Widgets.
+//! Markdown preview: turns the events of `pulldown-cmark` directly into egui widgets.
 use egui::{self, Color32, FontFamily, FontId, Frame, OpenUrl, RichText, Ui};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 
@@ -18,7 +18,7 @@ struct Span {
     code: bool,
 }
 
-/// Zeichnet den Text und liefert das Ziel eines angeklickten Notiz-Links.
+/// Draws the text and returns the target of a clicked note link.
 pub fn show(ui: &mut Ui, markdown: &str) -> Option<String> {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
@@ -32,13 +32,13 @@ pub fn show(ui: &mut Ui, markdown: &str) -> Option<String> {
     let mut lists: Vec<Option<u64>> = Vec::new();
     let mut marker = String::new();
     let mut quotes = 0_usize;
-    // Code und Metadaten kommen als Text-Ereignisse und werden hier gesammelt.
+    // Code and metadata arrive as text events and are collected here.
     let mut raw: Option<String> = None;
     let mut table: Vec<Vec<Vec<Span>>> = Vec::new();
     let mut tables = 0;
 
     for event in Parser::new_ext(markdown, options) {
-        // Offener Text endet, sobald ein neuer Block beginnt (z. B. eine Unterliste).
+        // Pending text ends as soon as a new block starts (e.g. a nested list).
         if matches!(event, Event::Start(Tag::List(_) | Tag::Paragraph | Tag::CodeBlock(_) | Tag::BlockQuote(_)) | Event::End(TagEnd::Item)) && !spans.is_empty() {
             block(ui, &mut spans, size, lists.len(), quotes, &mut marker, &mut clicked);
         }
@@ -138,7 +138,7 @@ pub fn show(ui: &mut Ui, markdown: &str) -> Option<String> {
     clicked
 }
 
-/// Ein Absatz, Listenpunkt oder eine Überschrift mit Einrückung und Aufzählungszeichen.
+/// A paragraph, list item or heading with its indentation and bullet.
 fn block(ui: &mut Ui, spans: &mut Vec<Span>, size: f32, depth: usize, quotes: usize, marker: &mut String, clicked: &mut Option<String>) {
     let spans = std::mem::take(spans);
     let marker = std::mem::take(marker);
@@ -188,7 +188,7 @@ fn inline(ui: &mut Ui, spans: &[Span], size: f32, clicked: &mut Option<String>) 
         };
         let response = ui.link(rich.color(ACCENT)).on_hover_text(target);
         if response.clicked() {
-            // Nur Web- und Mail-Adressen gehen ans System; alles andere ist eine Notiz.
+            // Only web and mail addresses go to the system; everything else is a note.
             if ["http://", "https://", "mailto:"].iter().any(|scheme| target.starts_with(scheme)) {
                 ui.ctx().open_url(OpenUrl::new_tab(target));
             } else {

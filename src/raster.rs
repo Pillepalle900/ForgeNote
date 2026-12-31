@@ -1,4 +1,4 @@
-//! Zeichnet die Dreiecke von egui auf der CPU, ganz ohne Grafiktreiber.
+//! Draws egui's triangles on the CPU, without any graphics driver.
 use std::collections::HashMap;
 
 use egui::{ClippedPrimitive, Color32, ImageData, TextureId, TexturesDelta, epaint::{ImageDelta, Mesh, Primitive, Vertex}};
@@ -13,21 +13,21 @@ pub struct Raster {
     textures: HashMap<TextureId, Texture>,
 }
 
-/// Bildspeicher im Format 0x00RRGGBB.
+/// Pixel buffer in the format 0x00RRGGBB.
 pub struct Canvas<'a> {
     pub pixels: &'a mut [u32],
     pub width: usize,
     pub height: usize,
 }
 
-/// Waagerechter Streifen des Bildes, den ein Thread allein bemalt.
+/// Horizontal strip of the image that one thread paints alone.
 struct Band<'a> {
     pixels: &'a mut [u32],
     width: usize,
     top: usize,
 }
 
-/// Sichtbarer Ausschnitt in Pixeln, Ende exklusiv.
+/// Visible area in pixels, end exclusive.
 #[derive(Clone, Copy)]
 struct Clip {
     x: [i64; 2],
@@ -96,7 +96,7 @@ fn draw(band: &mut Band<'_>, clip: Clip, scale: f32, texture: &Texture, mesh: &M
 }
 
 const BANDS: usize = 4;
-/// Unterteilung eines Pixels. Ganze Zahlen, damit sich Nachbardreiecke nie überlappen oder Lücken lassen.
+/// Subdivision of a pixel. Integers, so neighbouring triangles never overlap or leave gaps.
 const SUB: i64 = 256;
 
 fn ceil_div(a: i64, b: i64) -> i64 {
@@ -123,7 +123,7 @@ fn fill(band: &mut Band<'_>, clip: Clip, scale: f32, texture: &Texture, mut v: [
         return;
     }
 
-    // Verlauf eines Werts über das Dreieck: [am Punkt p0, pro Pixel in x, pro Pixel in y].
+    // Gradient of a value across the triangle: [at point p0, per pixel in x, per pixel in y].
     let edge = |i: usize| [(p[i][0] - p[0][0]) as f32 / SUB as f32, (p[i][1] - p[0][1]) as f32 / SUB as f32];
     let (e1, e2) = (edge(1), edge(2));
     let inverse = (SUB * SUB) as f32 / area as f32;
@@ -149,7 +149,7 @@ fn fill(band: &mut Band<'_>, clip: Clip, scale: f32, texture: &Texture, mut v: [
             let ([px, py], [qx, qy]) = (p[i], p[(i + 1) % 3]);
             let (dx, dy) = (qx - px, qy - py);
             let k = dx * (center - py) + (px - SUB / 2) * dy;
-            // Linke Kanten gehören zum Dreieck, rechte zum Nachbarn: jeder Pixel wird genau einmal gemalt.
+            // Left edges belong to the triangle, right edges to its neighbour: every pixel is painted exactly once.
             if dy > 0 {
                 right = right.min(ceil_div(k, SUB * dy));
             } else if dy < 0 {
@@ -177,7 +177,7 @@ fn fill(band: &mut Band<'_>, clip: Clip, scale: f32, texture: &Texture, mut v: [
             if texel == [0; 4] {
                 continue;
             }
-            // `as u8` begrenzt auf 0..=255.
+            // `as u8` clamps to 0..=255.
             let tint = if flat_color { tint } else { color.map(|c| u32::from((at(c, i) + 0.5) as u8)) };
             *pixel = blend(*pixel, multiply(texel, tint));
         }
@@ -188,11 +188,11 @@ fn multiply(a: [u32; 4], b: [u32; 4]) -> [u32; 4] {
     [0, 1, 2, 3].map(|i| (a[i] * b[i] + 127) / 255)
 }
 
-/// Farben sind bei egui bereits mit Alpha multipliziert. Rot und Blau werden zusammen in einer Zahl gerechnet.
+/// egui colors are already multiplied by alpha. Red and blue are computed together in one number.
 fn blend(below: u32, source: [u32; 4]) -> u32 {
     let rest = 255 - source[3];
     if source[0].max(source[1]).max(source[2]) > source[3] {
-        // Additive Farbe: hier kann die Summe über 255 steigen.
+        // Additive color: the sum can exceed 255 here.
         let mix = |shift: u32, s: u32| (s + ((below >> shift & 255) * rest + 127) / 255).min(255);
         return pack([mix(16, source[0]), mix(8, source[1]), mix(0, source[2]), 255]);
     }
@@ -223,7 +223,7 @@ mod tests {
 
     #[test]
     fn neighbouring_triangles_never_overlap_or_leave_gaps() {
-        // Halbtransparenter Fächer: doppelt gemalte Pixel wären heller, Lücken schwarz.
+        // Translucent fan: pixels painted twice would be brighter, gaps would be black.
         let mut mesh = Mesh::default();
         let color = Color32::from_white_alpha(100);
         mesh.colored_vertex(pos2(15.3, 16.7), color);
