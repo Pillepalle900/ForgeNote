@@ -1,0 +1,27 @@
+[package]
+name = "forgenote"
+version = "0.1.0"
+edition = "2024"
+description = "Ultraleichte native Markdown-Notiz-App mit Wikilinks und Graph-Ansicht"
+
+[dependencies]
+egui = { version = "0.38", default-features = false, features = ["default_fonts"] }
+egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links"] }
+egui_system_font_provider = "0.38"
+memmap2 = "0.9"
+pulldown-cmark = { version = "0.13", default-features = false }
+regex = { version = "1", default-features = false, features = ["std", "perf-cache", "perf-inline", "perf-literal", "unicode-case"] }
+rfd = "0.18"
+# Pixel ohne Grafiktreiber ins Fenster: der OpenGL-Treiber allein belegt sonst rund 60 MB
+softbuffer = { version = "0.4", default-features = false }
+walkdir = "3"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
