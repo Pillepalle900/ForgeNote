@@ -2,6 +2,7 @@
 name = "forgenote"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 description = "Ultraleichte native Markdown-Notiz-App mit Wikilinks und Graph-Ansicht"
 
 [dependencies]

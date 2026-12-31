@@ -22,7 +22,7 @@
 
 ## Installation
 
-`ForgeNote-Setup.exe` ausführen. Es sind keine Administratorrechte nötig.
+`ForgeNote-Setup.exe` von der [Release-Seite](https://github.com/Pillepalle900/ForgeNote/releases/latest) laden und ausführen. Es sind keine Administratorrechte nötig.
 Die `forgenote.exe` läuft auch einzeln, ohne Installation.
 
 Die Dateien sind nicht signiert. Windows SmartScreen kann deshalb beim ersten Start warnen.
@@ -78,3 +78,7 @@ Mit der GNU-Toolchain (`x86_64-pc-windows-gnu`) werden `dlltool` und `windres` g
 - **Graph**: Notizen sind Knoten. Jeder Link, dessen Ziel existiert, ist eine Kante. Groß- und Kleinschreibung ist egal.
 - **Kräfte**: Alle Knoten stoßen sich ab, Kanten ziehen wie Federn, Notizen eines Ordners halten zusammen, und eine schwache Kraft zieht alles zur Mitte. Ein Quadtree (Barnes-Hut) fasst weit entfernte Knoten zusammen, das macht große Vaults schnell.
 - **Ruhe**: Die Dämpfung bremst jede Bewegung, und eine sinkende „Temperatur“ schwächt alle Kräfte. Steht der Graph, wird nichts mehr berechnet.
+
+## Lizenz
+
+[MIT](LICENSE)
